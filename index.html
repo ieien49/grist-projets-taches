@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban Board - Task Management Suite</title>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root {
+            --primary: #0a3797;
+            --primary-dark: #4338ca;
+            --primary-light: #e0e7ff;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 1px 3px rgba(0,0,0,0.1);
+            --shadow-lg: 0 10px 40px rgba(0,0,0,0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .header {
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            gap: 8px;
+        }
+
+        .search-box input {
+            border: none;
+            background: transparent;
+            outline: none;
+            font-size: 0.875rem;
+            width: 200px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .filters {
+            display: flex;
+            gap: 8px;
+            padding: 12px 24px;
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-chip {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            transition: all 0.2s;
+        }
+
+        .filter-chip:hover, .filter-chip.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .view-selector {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .view-selector label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .view-selector select {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            background: var(--card-bg);
+            cursor: pointer;
+        }
+
+        .kanban-container {
+            display: list-item;
+            gap: 16px;
+            padding-left: 5em;
+            overflow-x: auto;
+            min-height: 55px;   
+        }
+
+        .kanban-column {
+            flex: 0 0 620px;
+            width: 850px;
+            background: var(--bg);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;            
+        }
+
+        .column-header {
+            padding: 10px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid;
+        }
+
+        .column-header.todo { border-color: var(--text-muted); }
+        .column-header.progress { border-color: var(--info); }
+        .column-header.review { border-color: var(--warning); }
+        .column-header.done { border-color: var(--success); }
+
+        .column-count {
+            background: var(--card-bg);
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+        }
+
+        .column-tasks {
+            padding: 12px;
+            flex: 1;
+            overflow-y: auto;
+            min-height: 50px;
+        }
+
+        .task-card {
+            background: var(--card-bg);
+            border-radius: 0px;
+            padding-left: 6px;
+            margin-bottom: 1px;
+            box-shadow: var(--shadow);
+            cursor: grab;
+            transition: all 0.2s;
+            border-left: 0px solid transparent;
+            position: relative;
+        }
+
+        .task-card:hover {
+            background: var(--bg);
+            cursor: pointer;
+        }
+
+        .task-card.priority-1 { border-left-color: var(--danger); }
+        .task-card.priority-2 { border-left-color: var(--warning); }
+        .task-card.priority-3 { border-left-color: var(--info); }
+        .task-card.priority-4 { border-left-color: var(--text-muted); }
+        .task-card.priority-5 { border-left-color: var(--border); }
+
+        .task-card.sortable-ghost {
+            opacity: 0.4;
+        }
+
+        .task-card.sortable-chosen {
+            box-shadow: var(--shadow-lg);
+        }
+
+        .task-card.selected {
+            outline: 0px solid var(--primary);
+            outline-offset: -3px;
+            background: #f0f4ff;
+        }
+
+        .task-card.multi-assigned-ghost {
+            opacity: 0.85;
+            border-left-style: dashed;
+        }
+
+        .task-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 4px 0;
+            border-bottom: 0px solid var(--border);
+        }
+
+
+
+        .task-title {
+            flex: 1;
+            font-weight: 500;
+            font-size: 0.875rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .multi-badge {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            background: var(--primary-light);
+            color: var(--primary);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .multi-badge svg {
+            width: 12px;
+            height: 12px;
+        }
+
+        .task-desc {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            align-items: center;
+        }
+
+        .task-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .task-tags {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            flex: 1;
+        }
+
+        .tag {
+            padding: 2px 8px;
+            background: var(--bg);
+            border-radius: 4px;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .tag2 {
+            padding: 1px 5px;
+            background: #000000;
+            border-radius: 12px;
+            font-size: 0.6rem;
+            font-weight: 500;
+            color: #FFFFFF;
+        }
+
+        .task-priority-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .task-priority-dot.p1 { background: var(--danger); }
+        .task-priority-dot.p2 { background: var(--warning); }
+        .task-priority-dot.p3 { background: var(--info); }
+        .task-priority-dot.p4 { background: var(--text-muted); }
+        .task-priority-dot.p5 { background: var(--border); }
+
+        /* Avatars stack pour multi-assignation */
+        .task-assignees {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .assignee-avatar {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.60rem;
+            font-weight: 600;
+            border: 2px solid var(--card-bg);
+            margin-left: -8px;
+            position: relative;
+            transition: transform 0.2s;
+        }
+
+        .assignee-avatar:first-child {
+            margin-left: 0;
+        }
+
+        .assignee-avatar:hover {
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        .assignee-more {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: var(--bg);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            font-weight: 600;
+            border: 2px solid var(--card-bg);
+            margin-left: -8px;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: var(--success);
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+
+        .due-date {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .due-date.overdue {
+            color: var(--danger);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--card-bg);
+            border-radius: 16px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-header h2 {
+            font-size: 1.25rem;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            font-size: 0.875rem;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            border-color: var(--primary);
+        }
+
+        .form-group textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 16px;
+        }
+
+        /* Assignee Selector - Hybride tags + dropdown */
+        .assignee-selector {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--card-bg);
+            overflow: visible;
+            position: relative;
+        }
+
+        .selected-assignees {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 10px;
+            min-height: 44px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg);
+        }
+
+        .selected-assignees:empty::before {
+            content: 'Aucun assigné';
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .team-status {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            padding: 4px 10px;
+            background: var(--bg);
+            border-top: 1px solid var(--border);
+        }
+
+        .assignee-tag {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px 4px 12px;
+            background: var(--primary);
+            color: white;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .assignee-tag .remove-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            transition: background 0.2s;
+        }
+
+        .assignee-tag .remove-btn:hover {
+            background: rgba(255,255,255,0.4);
+        }
+
+        .assignee-search-container {
+            position: relative;
+        }
+
+        .assignee-search {
+            width: 100%;
+            padding: 10px 14px;
+            border: none;
+            font-size: 0.875rem;
+            outline: none;
+            background: transparent;
+        }
+
+        .assignee-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1100;
+            display: none;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .assignee-dropdown.visible {
+            display: block;
+        }
+
+        .assignee-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .assignee-option:hover {
+            background: var(--bg);
+        }
+
+        .assignee-option.selected {
+            background: var(--primary-light);
+        }
+
+        .assignee-option .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: white;
+        }
+
+        .assignee-option .info {
+            flex: 1;
+        }
+
+        .assignee-option .name {
+            font-weight: 500;
+            font-size: 0.85rem;
+        }
+
+        .assignee-option .role {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .assignee-option .check {
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        .assignee-warning {
+            padding: 8px 12px;
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 0.75rem;
+            display: none;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .assignee-warning.visible {
+            display: flex;
+        }
+
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .btn-secondary {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 2000;
+        }
+
+        .toast {
+            padding: 14px 20px;
+            background: var(--text);
+            color: white;
+            border-radius: 8px;
+            margin-top: 8px;
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--danger); }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Demo badge */
+        .demo-badge {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: var(--warning);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            z-index: 100;
+        }
+
+        .task-action-btn {
+            width: 18px;
+            height: 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg);
+            color: var(--primary);
+            transition: all 0.2s;
+        }
+
+        .task-action-btn:hover {
+            background: var(--info);
+            color: #000000;
+        }
+
+        .task-action-btn.complete:hover {
+            background: var(--info);
+        }
+
+
+        /* Tooltip */
+        .tooltip {
+            position: fixed;
+            background: var(--text);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            z-index: 2000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            max-width: 250px;
+        }
+
+        .tooltip.visible {
+            opacity: 1;
+        }
+
+        .tooltip-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .tooltip-list {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 5H3"/>
+                <path d="M16 12H3"/>
+                <path d="M11 19H3"/>
+                <path d="m15 18 2 2 4-4"/>
+            </svg>
+            Liste
+        </h1>
+
+        <div class="header-actions">
+            <div class="search-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="searchInput" placeholder="Rechercher...">
+            </div>
+            <button class="btn btn-primary" onclick="openNewTaskModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Nouvelle tâche
+            </button>
+        </div>
+    </div>
+
+    <div class="filters">
+        <span class="filter-chip active" data-filter="all">Toutes</span>
+        <span class="filter-chip" data-filter="priority-1">Critique</span>
+        <span class="filter-chip" data-filter="priority-2">Haute</span>
+        <span class="filter-chip" data-filter="priority-3">Moyenne</span>
+        <span class="filter-chip" data-filter="priority-4">Basse</span>
+        <span class="filter-chip" data-filter="priority-5">Archivé</span>
+        <div class="filters">
+        <div class="view-selector">
+            <label>Filtrer par :</label>
+            <select id="projectFilterSelect" onchange="changeProjectFilter(this.value)">
+                <option value="all">Tous les projets</option>
+            </select>
+        </div>
+
+
+        <div class="view-selector">
+            <label>Grouper par :</label>
+            <select id="groupBySelect" onchange="changeGroupBy(this.value)">
+                <option value="statut">Statut</option>
+                <option value="assignees">Assignés</option>
+                <option value="priorite">Priorité</option>
+                <option value="projet">Projet</option>
+            </select>
+        </div>
+    </div>
+
+    
+
+    <div class="kanban-container" id="kanbanContainer">
+        <!-- Colonnes générées dynamiquement -->
+    </div>
+
+
+
+    <!-- Modal Nouvelle Tâche -->
+    <div class="modal-overlay" id="taskModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">Nouvelle action</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="taskId">
+                <div class="form-group">
+                    <label for="taskTitre">Titre *</label>
+                    <input type="text" id="taskTitre" placeholder="Titre de la tâche">
+                </div>
+                <div class="form-group">
+                    <label for="taskDesc">Description</label>
+                    <textarea id="taskDesc" placeholder="Description de la tâche..."></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="taskDateDebut">Date début</label>
+                        <input type="date" id="taskDateDebut">
+                    </div>
+                    <div class="form-group">
+                        <label for="taskDateEcheance">Date échéance</label>
+                        <input type="date" id="taskDateEcheance">
+                    </div>
+                    <div class="form-group">
+                        <label for="taskProjet">Projet</label>
+                        <select id="taskProjet"></select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="taskStatut">Statut</label>
+                        <select id="taskStatut">
+                            <option value="A faire">À faire</option>
+                            <option value="En cours">En cours</option>
+                            <option value="En attente">En attente</option>
+                            <option value="Termine">Terminé</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="taskPriorite">Priorité</label>
+                        <select id="taskPriorite">
+                            <option value="1">Critique</option>
+                            <option value="2">Haute</option>
+                            <option value="3" selected>Moyenne</option>
+                            <option value="4">Basse</option>
+                            
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="taskProgression">Progression (%)</label>
+                        <input type="number" id="taskProgression" min="0" max="100" value="0">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Assignés</label>
+                    <div class="assignee-selector">
+                        <div class="selected-assignees" id="selectedAssignees"></div>
+                        <div class="assignee-warning" id="assigneeWarning">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                <line x1="12" y1="9" x2="12" y2="13"></line>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                            <span>Beaucoup d'assignés peuvent diluer la responsabilité</span>
+                        </div>
+                        <div class="assignee-search-container">
+                            <input type="text" class="assignee-search" id="assigneeSearch" placeholder="🔍 Rechercher un membre...">
+                            <div class="assignee-dropdown" id="assigneeDropdown"></div>
+                        </div>
+                    </div>
+                </div>    
+                <div class="form-group">
+                    <label for="taskTags">Tags (séparés par virgules)</label>
+                    <input type="text" id="taskTags" placeholder="bug, feature, urgent">
+                </div>                
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+                <button class="btn btn-primary" onclick="saveTask()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+    <div class="tooltip" id="tooltip"></div>
+
+    <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+    <script>
+        // === Configuration ===
+        const TABLE_NAME = 'Tasks';
+        const TEAM_TABLE = 'Team';
+        const PROJECT_TABLE = 'Projets';
+
+        const TABLE_SCHEMA = [
+            { id: 'titre', type: 'Text' },
+            { id: 'description', type: 'Text' },
+            { id: 'statut', type: 'Choice', widgetOptions: JSON.stringify({ choices: ['A faire', 'En cours', 'En attente', 'Termine'] }) },
+            { id: 'priorite', type: 'Int' },
+            { id: 'assignees', type: 'RefList:Team' },  // Multi-assignation
+            { id: 'dateDebut', type: 'Date' },
+            { id: 'dateEcheance', type: 'Date' },
+            { id: 'progression', type: 'Int' },
+            { id: 'tags', type: 'ChoiceList' },
+            { id: 'projet', type: 'Ref:Projets' },
+            { id: 'dateCreation', type: 'DateTime' }
+        ];
+
+        const TEAM_SCHEMA = [
+            { id: 'nom', type: 'Text' },
+            { id: 'email', type: 'Text' },
+            { id: 'role', type: 'Choice' },
+            { id: 'couleur', type: 'Text' }
+        ];
+
+        const PROJECT_SCHEMA = [
+            { id: 'code', type: 'Text' },     // clé logique
+            { id: 'nom', type: 'Text' },      // affichage
+            { id: 'couleur', type: 'Text' },  // UI
+            { id: 'actif', type: 'Bool' }     // archivage
+        ];
+
+        const TODAY_GRIST = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
+
+
+
+        const SAMPLE_TEAM = [
+            { nom: 'Alice Martin', email: 'alice@example.com', role: 'Developer', couleur: '#4f46e5' },
+            { nom: 'Bob Dupont', email: 'bob@example.com', role: 'Designer', couleur: '#10b981' },
+            { nom: 'Claire Bernard', email: 'claire@example.com', role: 'PM', couleur: '#f59e0b' }
+        ];
+
+        // === State ===
+        let gristReady = false;
+        let tasks = [];
+        let team = [];
+        let projects = [];
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let sortableInstances = [];
+        let selectedTaskId = null;
+        let groupBy = 'statut';
+        let modalSelectedAssignees = [];
+        let selectedProjectFilter = 'all';
+
+        // === Group Configurations ===
+        const GROUP_CONFIGS = {
+            statut: {
+                getGroups: () => ['A faire', 'En cours', 'En attente', 'Termine'],
+                getValue: (task) => task.statut || 'A faire',
+                getLabel: (group) => group === 'Termine' ? 'Terminé' : group === 'A faire' ? 'À faire' : group,
+                getClass: (group) => group === 'A faire' ? 'todo' : group === 'En cours' ? 'progress' : group === 'En review' ? 'review' : 'done',
+                updateField: 'statut',
+                allowDuplicates: false
+            },
+            assignees: {
+                getGroups: () => {
+                    return ['non-assigne', ...team.map(m => m.id)];
+                },
+                getValue: (task) => {
+                    const assignees = getAssigneesArray(task);
+                    return assignees.length > 0 ? assignees : ['non-assigne'];
+                },
+                getLabel: (group) => {
+                    if (group === 'non-assigne') return 'Non assigné';
+                    const member = team.find(m => m.id === group);
+                    return member ? member.nom : 'Inconnu';
+                },
+                getClass: (group) => {
+                    if (group === 'non-assigne') return 'todo';
+                    const index = team.findIndex(m => m.id === group);
+                    return ['progress', 'review', 'done', 'todo'][index % 4];
+                },
+                updateField: 'assignees',
+                parseValue: (val) => val === 'non-assigne' ? null : parseInt(val),
+                allowDuplicates: true  // Tâches multi-assignées apparaissent dans plusieurs colonnes
+            },
+            priorite: {
+                getGroups: () => [1, 2, 3, 4, 5],
+                getValue: (task) => task.priorite || 3,
+                getLabel: (group) => ({ 1: 'Critique', 2: 'Haute', 3: 'Moyenne', 4: 'Basse', 5: 'Archivé' })[group],
+                getClass: (group) => ({ 1: 'todo', 2: 'progress', 3: 'review', 4: 'done', 5: 'done' })[group],
+                updateField: 'priorite',
+                parseValue: (val) => parseInt(val),
+                allowDuplicates: false
+            },
+            projet: {
+                getGroups: () => {
+                    // Tous les projets existants + "Sans projet"
+                    const ids = [...new Set(tasks
+                        .map(t => t.projet)
+                        .filter(p => p !== null && p !== undefined)
+                    )];
+                    return ids.map(String).concat(['Sans projet']); // forcer string
+                },
+                getLabel: (group) => {
+                    if (group === 'Sans projet') return 'Sans projet';
+                    const p = projects.find(pr => String(pr.id) === group);
+                    return p ? p.nom : 'Inconnu';
+                },
+                getClass: (group, index) => {
+                    if (group === 'Sans projet') return 'todo';
+                    const p = projects.find(pr => String(pr.id) === group);
+                    return p?.couleur || ['todo','progress','review','done'][index % 4];
+                },
+                getValue: (task) => {
+                    return task.projet !== null && task.projet !== undefined
+                        ? [String(task.projet)]
+                        : ['Sans projet'];
+                },
+                parseValue: (val) => val === 'Sans projet' ? null : parseInt(val, 10),
+                allowDuplicates: false
+            }
+
+        };
+
+        // === Utilities ===
+        function convertGristTableToRecords(tableData) {
+            if (!tableData || Array.isArray(tableData)) return tableData || [];
+            const columns = Object.keys(tableData);
+            if (!columns.length) return [];
+            const rowCount = tableData[columns[0]]?.length || 0;
+            const records = [];
+            for (let i = 0; i < rowCount; i++) {
+                const record = {};
+                columns.forEach(col => record[col] = tableData[col][i]);
+                records.push(record);
+            }
+            return records;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+function gristDateToJS(value) {
+    if (value === null || value === undefined) return null;
+    // Grist Date = nombre de jours depuis 1970-01-01 UTC
+    return new Date(Date.UTC(1970, 0, 1 + value));
+}
+
+
+function renderProjectSelect(selected = null) {
+  const select = document.getElementById('taskProjet');
+  select.innerHTML = `
+    <option value="">Sans projet</option>
+    ${projects
+      .filter(p => p.actif !== false)
+      .map(p =>
+        `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>
+          ${p.nom}
+        </option>`
+      ).join('')
+    }
+  `;
+}
+
+function renderProjectFilterSelect() {
+    const select = document.getElementById('projectFilterSelect');
+    if (!select) return;
+
+    select.innerHTML = `
+        <option value="all">Tous les projets</option>
+        ${projects
+            .filter(p => p.actif === true)
+            .map(p => `
+                <option value="${p.id}">
+                    ${escapeHtml(p.nom)}
+                </option>
+            `).join('')
+        }
+    `;
+}
+
+function changeProjectFilter(value) {
+    selectedProjectFilter = value;
+    renderTasks();
+}
+
+
+
+        function jsDateToGrist(date) {
+            if (!date) return null;
+            const utcDate = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+            return Math.floor(utcDate / (24 * 60 * 60 * 1000));
+        }
+
+        function parseDateInput(dateStr) {
+            if (!dateStr) return null;
+            const [year, month, day] = dateStr.split('-').map(Number);
+            return new Date(year, month - 1, day);
+        }
+
+        function formatDate(date) {
+            if (!date) return '';
+            return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' }).format(date);
+        }
+
+        function isOverdue(date) {
+            if (!date) return false;
+            return date < new Date();
+        }
+
+        function getTagsArray(tags) {
+            if (!tags) return [];
+            if (Array.isArray(tags) && tags[0] === 'L') return tags.slice(1);
+            if (Array.isArray(tags)) return tags;
+            if (typeof tags === 'string') return tags.split(',').map(t => t.trim()).filter(Boolean);
+            return [];
+        }
+
+        function toGristList(arr) {
+            if (!arr || !arr.length) return null;
+            return ['L', ...arr];
+        }
+
+        // Multi-assignation utilities
+        function getAssigneesArray(task) {
+            // Support nouveau format (assignees RefList) et ancien format (assignee Ref)
+            if (task.assignees) {
+                if (Array.isArray(task.assignees) && task.assignees[0] === 'L') {
+                    return task.assignees.slice(1).map(Number);
+                }
+                if (Array.isArray(task.assignees)) {
+                    return task.assignees.map(Number);
+                }
+            }
+            // Rétrocompatibilité ancien format
+            if (task.assignee && typeof task.assignee === 'number') {
+                return [task.assignee];
+            }
+            return [];
+        }
+
+        function toGristRefList(arr) {
+            if (!arr || !arr.length) return null;
+            return ['L', ...arr.map(Number)];
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function getInitials(name) {
+            if (!name) return '?';
+            return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+        }
+
+        function getTeamMember(id) {
+            return team.find(m => m.id === id);
+        }
+
+        // === Tooltip ===
+        function showTooltip(e, title, content) {
+            const tooltip = document.getElementById('tooltip');
+            tooltip.innerHTML = `
+                <div class="tooltip-title">${escapeHtml(title)}</div>
+                <div class="tooltip-list">${content}</div>
+            `;
+            
+            const rect = e.target.getBoundingClientRect();
+            tooltip.style.left = `${rect.left}px`;
+            tooltip.style.top = `${rect.bottom + 8}px`;
+            tooltip.classList.add('visible');
+        }
+
+        function hideTooltip() {
+            document.getElementById('tooltip').classList.remove('visible');
+        }
+
+        // === Render ===
+        function renderColumns() {
+            const container = document.getElementById('kanbanContainer');
+            const config = GROUP_CONFIGS[groupBy];
+            const groups = config.getGroups();
+
+            container.innerHTML = groups.map((group, index) => `
+                <div class="kanban-column">
+                    <div class="column-header ${config.getClass(group, index)}">
+                        <span>${escapeHtml(config.getLabel(group))}</span>
+                        <span class="column-count" id="count-${group}">0</span>
+                    </div>
+                    <div class="column-tasks" id="column-${group}" data-group="${group}"></div>
+                </div>
+            `).join('');
+        }
+
+        const DEFAULT_PRIORITIES = [1, 2, 3, 4];
+        const ARCHIVED_PRIORITY = 5;
+
+        function renderTasks() {
+            const config = GROUP_CONFIGS[groupBy];
+            const groups = config.getGroups();
+
+            // Filter and search
+            let filteredTasks = tasks.filter(task => {
+
+            // Filtre par projet sélectionné
+    if (selectedProjectFilter !== 'all') {
+        if (String(task.projet) !== String(selectedProjectFilter)) {
+            return false;
+        }
+    }
+
+
+    // 📌 Cas spécial : bouton "Archivé"
+    if (currentFilter === 'priority-5') {
+        return task.priorite === ARCHIVED_PRIORITY;
+    }
+
+    // 📌 Cas normal : exclure les archives
+    if (!DEFAULT_PRIORITIES.includes(task.priorite)) {
+        return false;
+    }
+                if (currentFilter !== 'all') {
+                    const priorityFilter = parseInt(currentFilter.replace('priority-', ''));
+                    if (task.priorite !== priorityFilter) return false;
+                }
+                if (searchQuery) {
+                    const search = searchQuery.toLowerCase();
+                    const titre = (task.titre || '').toLowerCase();
+                    const desc = (task.description || '').toLowerCase();
+                    const code = (task.code || '').toLowerCase();
+                    const tags = getTagsArray(task.tags).join(' ').toLowerCase();
+                    const assigneeNames = getAssigneesArray(task)
+                        .map(id => getTeamMember(id)?.nom || '')
+                        .join(' ').toLowerCase();
+                    if (!titre.includes(search) && !desc.includes(search) && 
+                        !tags.includes(search) && !code.includes(search) && !assigneeNames.includes(search)) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+
+            // Group tasks (with duplication support for assignees)
+            const grouped = {};
+            groups.forEach(g => grouped[g] = []);
+
+            filteredTasks.forEach(task => {
+                const values = config.getValue(task);
+                
+                if (config.allowDuplicates && Array.isArray(values)) {
+                    // Multi-assignation: tâche dans plusieurs colonnes
+                    values.forEach(val => {
+                        if (grouped[val] !== undefined) {
+                            grouped[val].push({
+                                ...task,
+                                _displayedInColumn: val,
+                                _isMultiAssigned: values.length > 1
+                            });
+                        }
+                    });
+                } else {
+                    // Standard: tâche dans une seule colonne
+                    const value = Array.isArray(values) ? values[0] : values;
+                    if (grouped[value] !== undefined) {
+                        grouped[value].push(task);
+                    } else {
+                        grouped[groups[0]]?.push(task);
+                    }
+                }
+            });
+
+            // Render each column
+            groups.forEach((group, index) => {
+                const column = document.getElementById(`column-${group}`);
+                if (!column) return;
+
+                column.innerHTML = '';
+                const groupTasks = grouped[group] || [];
+
+                groupTasks.forEach(task => {
+                    const dueDate = gristDateToJS(task.dateEcheance);
+                    const overdue = task.statut !== 'Termine' && isOverdue(dueDate);
+                    const assignees = getAssigneesArray(task);
+                    const tags = getTagsArray(task.tags);
+                    const isSelected = task.id === selectedTaskId;
+                    const isMultiAssigned = task._isMultiAssigned || assignees.length > 1;
+                    const isGhostCopy = task._displayedInColumn && 
+                                        assignees.indexOf(task._displayedInColumn) > 0;
+
+                    const card = document.createElement('div');
+                    card.className = `task-card priority-${task.priorite || 3}`;
+                    if (isSelected) card.classList.add('selected');
+                    if (isGhostCopy) card.classList.add('multi-assigned-ghost');
+                    
+                    card.dataset.id = task.id;
+                    card.onclick = (e) => {
+                        e.stopPropagation();
+                        selectTask(task.id);
+                    };
+                    card.ondblclick = () => openEditTaskModal(task);
+
+                    // Build assignees HTML
+                    let assigneesHtml = '';
+                    if (assignees.length > 0) {
+                        const visibleAssignees = assignees.slice(0, 3);
+                        const hiddenCount = assignees.length - 3;
+                        
+                        assigneesHtml = '<div class="task-assignees">';
+                        visibleAssignees.forEach(id => {
+                            const member = getTeamMember(id);
+                            if (member) {
+                                assigneesHtml += `
+                                    <div class="assignee-avatar" 
+                                         style="background:${member.couleur || 'var(--primary)'}"
+                                         title="${escapeHtml(member.nom)}"
+                                         onmouseenter="showAssigneesTooltip(event, ${task.id})"
+                                         onmouseleave="hideTooltip()">
+                                        ${getInitials(member.nom)}
+                                    </div>
+                                `;
+                            }
+                        });
+                        if (hiddenCount > 0) {
+                            assigneesHtml += `<div class="assignee-more">+${hiddenCount}</div>`;
+                        }
+                        assigneesHtml += '</div>';
+                    }
+
+                    // Multi-assign badge
+                    const project = projects.find(p => p.id === task.projet);
+                    const multiBadge = isMultiAssigned ? `
+                        <div class="multi-badge" title="Assigné à plusieurs personnes">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="9" cy="7" r="4"></circle>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                            </svg>
+                            ${assignees.length}
+                        </div>
+                    ` : '';
+
+                    card.innerHTML = `
+                        
+                        <div class="task-header">
+                            <div class="task-priority-dot p${task.priorite || 3}"></div>                            
+                            <div class="task-title">
+                              ${escapeHtml(task.titre)}
+                              <span class="tag2" style="background:${project?.couleur}">${escapeHtml(project?.nom || '')}</span> 
+                            </div>
+                            ${multiBadge}
+                            ${dueDate ? ` 
+                                <div class="due-date ${overdue ? 'overdue' : ''}">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                                    </svg>
+                                    ${formatDate(dueDate)}
+                                </div>
+                            ` : ''}
+                            ${assigneesHtml}
+                            <div class="task-action-btn complete" onclick="event.stopPropagation(); completeTask(${task.id})" title="Terminer">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"      stroke-linecap="round" stroke-linejoin="round">
+                                  <rect width="16" height="16" x="3" y="3" rx="2"/>
+                                </svg>
+                            </div>
+                            </div>
+                          `;  
+                    
+
+                    column.appendChild(card);
+                });
+
+                // Update count (unique tasks only for assignees grouping)
+                const countEl = document.getElementById(`count-${group}`);
+                if (countEl) {
+                    if (config.allowDuplicates) {
+                        const uniqueIds = [...new Set(groupTasks.map(t => t.id))];
+                        countEl.textContent = uniqueIds.length;
+                    } else {
+                        countEl.textContent = groupTasks.length;
+                    }
+                }
+            });
+        }
+
+        async function completeTask(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            task.statut = 'Termine';
+            task.progression = 100;
+            task.priorite = 5;
+
+            if (gristReady) {
+                try {
+                    await grist.docApi.applyUserActions([
+                        ['UpdateRecord', TABLE_NAME, taskId, { statut: 'Termine', priorite: 5, progression: 100 }]
+                    ]);
+                    showToast('Tache terminee', 'success');
+                } catch (e) {
+                    console.error('Erreur:', e);
+                    showToast('Erreur de mise a jour', 'error');
+                }
+            } else {
+                showToast('Tache terminee (demo)', 'success');
+            }
+            await loadData();
+            render();
+        }
+
+
+        function showAssigneesTooltip(event, taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            
+            const assignees = getAssigneesArray(task);
+            if (assignees.length <= 1) return;
+            
+            const names = assignees
+                .map(id => getTeamMember(id)?.nom || 'Inconnu')
+                .join('<br>');
+            
+            showTooltip(event, 'Assignés', names);
+        }
+
+        function changeGroupBy(value) {
+            groupBy = value;
+            renderColumns();
+            renderTasks();
+            initSortable();
+        }
+
+        // === Assignee Selector ===
+        function renderAssigneeSelector() {
+            const container = document.getElementById('selectedAssignees');
+            const warning = document.getElementById('assigneeWarning');
+            
+            container.innerHTML = modalSelectedAssignees.map(id => {
+                const member = getTeamMember(id);
+                if (!member) return '';
+                return `
+                    <span class="assignee-tag" style="background:${member.couleur || 'var(--primary)'}">
+                        ${escapeHtml(member.nom)}
+                        <button type="button" class="remove-btn" onclick="removeAssignee(${id})">×</button>
+                    </span>
+                `;
+            }).join('');
+
+            // Warning si > 4 assignés
+            if (modalSelectedAssignees.length > 4) {
+                warning.classList.add('visible');
+            } else {
+                warning.classList.remove('visible');
+            }
+
+            renderAssigneeDropdown();
+        }
+
+        function renderAssigneeDropdown(filter = '') {
+            const dropdown = document.getElementById('assigneeDropdown');
+            const search = filter.toLowerCase().trim();
+
+            console.log('[Kanban] Rendering dropdown, team:', team.length, 'filter:', search);
+
+            if (team.length === 0) {
+                dropdown.innerHTML = `
+                    <div class="assignee-option" style="color: var(--text-muted); font-style: italic;">
+                        <span>Aucun membre dans la table Team</span>
+                    </div>
+                `;
+                return;
+            }
+
+            const filtered = team.filter(m => {
+                if (!m.nom) return false;
+                if (!search) return true;
+                
+                // Recherche flexible : chaque mot du filtre doit matcher quelque part
+                const searchWords = search.split(/\s+/);
+                const memberText = `${m.nom} ${m.email || ''} ${m.role || ''}`.toLowerCase();
+                
+                return searchWords.every(word => memberText.includes(word));
+            });
+
+            if (filtered.length === 0) {
+                dropdown.innerHTML = `
+                    <div class="assignee-option" style="color: var(--text-muted); font-style: italic;">
+                        <span>Aucun résultat pour "${escapeHtml(filter)}"</span>
+                    </div>
+                `;
+                return;
+            }
+
+            dropdown.innerHTML = filtered.map(member => {
+                const isSelected = modalSelectedAssignees.includes(member.id);
+                return `
+                    <div class="assignee-option ${isSelected ? 'selected' : ''}" 
+                         onclick="toggleAssignee(${member.id})">
+                        <div class="avatar" style="background:${member.couleur || 'var(--primary)'}">
+                            ${getInitials(member.nom)}
+                        </div>
+                        <div class="info">
+                            <div class="name">${escapeHtml(member.nom)}</div>
+                            <div class="role">${escapeHtml(member.role || '')}</div>
+                        </div>
+                        ${isSelected ? '<span class="check">✓</span>' : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleAssignee(id) {
+            const index = modalSelectedAssignees.indexOf(id);
+            if (index >= 0) {
+                modalSelectedAssignees.splice(index, 1);
+            } else {
+                modalSelectedAssignees.push(id);
+            }
+            renderAssigneeSelector();
+        }
+
+        function removeAssignee(id) {
+            const index = modalSelectedAssignees.indexOf(id);
+            if (index >= 0) {
+                modalSelectedAssignees.splice(index, 1);
+                renderAssigneeSelector();
+            }
+        }
+
+        // === Drag & Drop ===
+        function initSortable() {
+            sortableInstances.forEach(s => s.destroy());
+            sortableInstances = [];
+
+            const columns = document.querySelectorAll('.column-tasks');
+            columns.forEach(column => {
+                const sortable = Sortable.create(column, {
+                    group: 'kanban',
+                    animation: 200,
+                    ghostClass: 'sortable-ghost',
+                    chosenClass: 'sortable-chosen',
+                    dragClass: 'sortable-drag',
+                    onEnd: async function(evt) {
+                        const taskId = parseInt(evt.item.dataset.id);
+                        const newGroupRaw = evt.to.dataset.group;
+                        const config = GROUP_CONFIGS[groupBy];
+                        const field = config.updateField;
+
+                        const task = tasks.find(t => t.id === taskId);
+                        if (!task) return;
+
+                        let updateData = {};
+
+                        if (groupBy === 'assignees') {
+                            // Pour assignees, on gère différemment
+                            const newAssigneeId = config.parseValue(newGroupRaw);
+                            const currentAssignees = getAssigneesArray(task);
+                            
+                            if (newAssigneeId === null) {
+                                // Vers "Non assigné" = vider la liste
+                                updateData.assignees = null;
+                                task.assignees = null;
+                            } else if (!currentAssignees.includes(newAssigneeId)) {
+                                // Ajouter le nouvel assigné (remplace si drag depuis autre colonne)
+                                const oldColumn = evt.from.dataset.group;
+                                const oldAssigneeId = config.parseValue(oldColumn);
+                                
+                                let newAssignees;
+                                if (oldAssigneeId && currentAssignees.includes(oldAssigneeId)) {
+                                    // Remplacer l'ancien par le nouveau
+                                    newAssignees = currentAssignees.map(id => 
+                                        id === oldAssigneeId ? newAssigneeId : id
+                                    );
+                                } else {
+                                    // Ajouter
+                                    newAssignees = [...currentAssignees, newAssigneeId];
+                                }
+                                updateData.assignees = toGristRefList(newAssignees);
+                                task.assignees = updateData.assignees;
+                            }
+                        } else {
+                            const newValue = config.parseValue ? config.parseValue(newGroupRaw) : newGroupRaw;
+                            if (task[field] !== newValue) {
+                                updateData[field] = newValue;
+                                task[field] = newValue;
+                            }
+                        }
+
+                        if (Object.keys(updateData).length > 0) {
+                            if (gristReady) {
+                                try {
+                                    await grist.docApi.applyUserActions([
+                                        ['UpdateRecord', TABLE_NAME, taskId, updateData]
+                                    ]);
+                                    showToast('Tâche mise à jour', 'success');
+                                } catch (e) {
+                                    console.error('Erreur update:', e);
+                                    showToast('Erreur de mise à jour', 'error');
+                                }
+                            } else {
+                                showToast('Tâche mise à jour (demo)', 'success');
+                            }
+                            
+                            renderTasks();
+                            initSortable();
+                            await loadData();
+                        }
+                    }
+                });
+                sortableInstances.push(sortable);
+            });
+        }
+
+        // === Selection Sync ===
+        async function selectTask(taskId) {
+            if (selectedTaskId === taskId) return;
+
+            selectedTaskId = taskId;
+            renderTasks();
+            initSortable();
+
+            if (gristReady) {
+                try {
+                    await grist.setCursorPos({ rowId: taskId });
+                } catch (e) {
+                    console.error('Erreur setCursorPos:', e);
+                }
+            }
+        }
+
+        function handleRecordSelection(record) {
+            if (record && record.id && record.id !== selectedTaskId) {
+                selectedTaskId = record.id;
+                renderTasks();
+                initSortable();
+
+                const card = document.querySelector(`.task-card[data-id="${record.id}"]`);
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        }
+
+const aujourdHui = new Date().toLocaleDateString("fr-FR");
+
+        // === Modal ===
+        async function openNewTaskModal() {
+            // Recharger l'équipe si vide
+            if (team.length === 0 && gristReady) {
+                try {
+                    const teamData = await grist.docApi.fetchTable(TEAM_TABLE);
+                    team = convertGristTableToRecords(teamData);
+                    console.log('[Kanban] Team reloaded in modal:', team.length);
+                } catch (e) {
+                    console.warn('[Kanban] Could not reload team:', e);
+                }
+            }
+
+            modalSelectedAssignees = [];
+            document.getElementById('modalTitle').textContent = 'Nouvelle tâche rapide';
+            document.getElementById('taskId').value = '';
+            document.getElementById('taskTitre').value = '';
+            document.getElementById('taskDesc').value = '';
+            document.getElementById('taskStatut').value = 'A faire';
+            document.getElementById('taskPriorite').value = '3';
+
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('taskDateDebut').value = today;
+            document.getElementById('taskDateEcheance').value = today;
+
+            document.getElementById('taskProgression').value = '0';
+            document.getElementById('taskProjet').value = '';
+            document.getElementById('taskTags').value = '';
+            document.getElementById('assigneeSearch').value = '';
+            renderAssigneeSelector();
+            document.getElementById('taskModal').classList.add('active');
+
+            renderProjectSelect();
+
+            
+            // Afficher le dropdown automatiquement
+            setTimeout(() => {
+                document.getElementById('assigneeDropdown').classList.add('visible');
+                renderAssigneeDropdown();
+            }, 100);
+        }
+
+        async function openEditTaskModal(task) {
+            // Recharger l'équipe si vide
+            if (team.length === 0 && gristReady) {
+                try {
+                    const teamData = await grist.docApi.fetchTable(TEAM_TABLE);
+                    team = convertGristTableToRecords(teamData);
+                    console.log('[Kanban] Team reloaded in edit modal:', team.length);
+                } catch (e) {
+                    console.warn('[Kanban] Could not reload team:', e);
+                }
+            }
+
+            renderProjectSelect(task.projet);
+
+            modalSelectedAssignees = getAssigneesArray(task);
+            document.getElementById('modalTitle').textContent = 'Modifier la tâche';
+            document.getElementById('taskId').value = task.id;
+            document.getElementById('taskTitre').value = task.titre || '';
+            document.getElementById('taskDesc').value = task.description || '';
+            document.getElementById('taskStatut').value = task.statut || 'A faire';
+            document.getElementById('taskPriorite').value = task.priorite || '3';
+
+            const dateDebut = gristDateToJS(task.dateDebut);
+            const dateEcheance = gristDateToJS(task.dateEcheance);
+            document.getElementById('taskDateDebut').value = dateDebut ? dateDebut.toISOString().split('T')[0] : '';
+            document.getElementById('taskDateEcheance').value = dateEcheance ? dateEcheance.toISOString().split('T')[0] : '';
+
+            document.getElementById('taskProgression').value = task.progression || '0';
+            document.getElementById('taskProjet').value = task.projet || '';
+            document.getElementById('taskTags').value = getTagsArray(task.tags).join(', ');
+            document.getElementById('assigneeSearch').value = '';
+            renderAssigneeSelector();
+            document.getElementById('taskModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('taskModal').classList.remove('active');
+            document.getElementById('assigneeDropdown').classList.remove('visible');
+        }
+
+
+
+
+
+        // === Grist Integration ===
+        async function ensureTablesExist() {
+            try {
+                const tables = await grist.docApi.listTables();
+
+                if (!tables.includes(TEAM_TABLE)) {
+                    await grist.docApi.applyUserActions([
+                        ['AddTable', TEAM_TABLE, TEAM_SCHEMA]
+                    ]);
+                    for (const member of SAMPLE_TEAM) {
+                        await grist.docApi.applyUserActions([
+                            ['AddRecord', TEAM_TABLE, null, member]
+                        ]);
+                    }
+                }
+
+                if (!tables.includes(PROJECT_TABLE)) {
+                  await grist.docApi.applyUserActions([
+                    ['AddTable', PROJECT_TABLE, PROJECT_SCHEMA]
+                  ]);
+                }
+
+                if (!tables.includes(TABLE_NAME)) {
+                  await grist.docApi.applyUserActions([
+                    ['AddTable', TABLE_NAME, TABLE_SCHEMA]
+                  ]);
+                }
+
+            } catch (e) {
+                console.error('Erreur création tables:', e);
+            }
+        }
+
+        async function loadData() {
+            try {
+                // Charger les tâches
+                const tasksData = await grist.docApi.fetchTable(TABLE_NAME);
+                tasks = convertGristTableToRecords(tasksData);
+                console.log('[Kanban] Tasks loaded:', tasks.length);
+
+                // Projets
+                const projectData = await grist.docApi.fetchTable(PROJECT_TABLE);
+                projects = convertGristTableToRecords(projectData)
+                  .filter(p => p.actif !== false); // cache les archivés
+
+                  renderProjectFilterSelect();
+
+
+                // Charger l'équipe séparément avec gestion d'erreur
+                try {
+                    const teamData = await grist.docApi.fetchTable(TEAM_TABLE);
+                    team = convertGristTableToRecords(teamData);
+                    console.log('[Kanban] Team loaded:', team.length, team);
+                } catch (teamError) {
+                    console.warn('[Kanban] Could not load Team table:', teamError);
+                    team = [];
+                }
+
+                renderColumns();
+                renderTasks();
+                initSortable();
+            } catch (e) {
+                console.error('Erreur chargement:', e);
+                loadDemoData();
+            }
+        }
+
+        function loadDemoData() {
+            const demoBadge = document.createElement('div');
+            demoBadge.className = 'demo-badge';
+            demoBadge.textContent = 'Mode Demo';
+            document.body.appendChild(demoBadge);
+
+            team = SAMPLE_TEAM.map((m, i) => ({ ...m, id: i + 1 }));
+            tasks = SAMPLE_TASKS.map((t, i) => ({ ...t, id: i + 1 }));
+
+            renderColumns();
+            renderTasks();
+            initSortable();
+        }
+
+        async function migrateProjects() {
+          const tasksData = await grist.docApi.fetchTable(TABLE_NAME);
+          const tasks = convertGristTableToRecords(tasksData);
+
+          const projectNames = [...new Set(
+            tasks
+              .map(t => t.projet)
+              .filter(p => typeof p === 'string' && p.trim() !== '')
+          )];
+
+
+          if (projectNames.length === 0) return;
+
+          const existing = await grist.docApi.fetchTable(PROJECT_TABLE);
+          const projects = convertGristTableToRecords(existing);
+
+          const existingNames = new Set(projects.map(p => p.nom));
+
+          // Création des projets manquants
+          for (const name of projectNames) {
+            if (!existingNames.has(name)) {
+              await grist.docApi.applyUserActions([
+                ['AddRecord', PROJECT_TABLE, null, {
+                  code: name.toLowerCase().replace(/\s+/g, '_'),
+                  nom: name,
+                  couleur: '#64748b',   // gris par défaut
+                  actif: true
+                }]
+              ]);
+            }
+          }
+
+          // Rechargement
+          const updated = await grist.docApi.fetchTable(PROJECT_TABLE);
+          const allProjects = convertGristTableToRecords(updated);
+
+          const map = Object.fromEntries(
+            allProjects.map(p => [p.nom, p.id])
+          );
+
+          // Mise à jour des tâches
+          for (const task of tasks) {
+            if (task.projet && map[task.projet]) {
+              await grist.docApi.applyUserActions([
+                ['UpdateRecord', TABLE_NAME, task.id, {
+                  projet: map[task.projet]
+                }]
+              ]);
+            }
+          }
+        }
+
+
+        async function init() {
+            try {
+                if (typeof grist !== 'undefined') {
+                    await grist.ready({
+                        requiredAccess: 'full',
+                        columns: ['*'],
+                        allowSelectBy: true
+                    });
+                    gristReady = true;
+                    console.log('Grist ready');
+
+                    await ensureTablesExist();
+                    await migrateProjects();
+                    await loadData();
+
+                    grist.onRecords((records) => {
+                        if (records && records.length !== undefined) {
+                            tasks = records;
+                            if (groupBy === 'projet') {
+                                renderColumns();
+                            }
+                            renderTasks();
+                            initSortable();
+                        }
+                    });
+
+                    grist.onRecord((record) => {
+                        handleRecordSelection(record);
+                    });
+                } else {
+
+                }
+            } catch (e) {
+                console.error('Erreur init:', e);
+                loadDemoData();
+            }
+        }
+
+          async function saveTask() {
+            const id = document.getElementById('taskId').value;
+            const titre = document.getElementById('taskTitre').value.trim();
+
+            if (!titre) {
+                showToast('Le titre est obligatoire', 'error');
+                return;
+            }
+
+            const dateDebutStr = document.getElementById('taskDateDebut').value;
+            const dateEcheanceStr = document.getElementById('taskDateEcheance').value;
+            const tagsStr = document.getElementById('taskTags').value;
+
+            const taskData = {
+                titre,
+                description: document.getElementById('taskDesc').value.trim() || null,
+                statut: document.getElementById('taskStatut').value,
+                priorite: parseInt(document.getElementById('taskPriorite').value, 10),
+                progression: parseInt(document.getElementById('taskProgression').value, 10) || 0,
+                projet: document.getElementById('taskProjet').value
+                  ? parseInt(document.getElementById('taskProjet').value, 10)
+                  : 1,
+                assignees: toGristRefList(modalSelectedAssignees),
+                tags: tagsStr
+                    ? toGristList(tagsStr.split(',').map(t => t.trim()).filter(Boolean))
+                    : null,
+                dateDebut: dateDebutStr
+                    ? jsDateToGrist(parseDateInput(dateDebutStr))
+                    : null,
+                dateEcheance: dateEcheanceStr
+                    ? jsDateToGrist(parseDateInput(dateEcheanceStr))
+                    : null
+            };
+
+            try {
+                if (!gristReady) {
+                    showToast('Grist non prêt', 'error');
+                    return;
+                }
+
+                if (id) {
+                    // ✏️ Mise à jour
+                    await grist.docApi.applyUserActions([
+                        ['UpdateRecord', TABLE_NAME, parseInt(id, 10), taskData]
+                    ]);
+                } else {
+                    // ➕ Création
+                    await grist.docApi.applyUserActions([
+                        ['AddRecord', TABLE_NAME, null, {
+                            ...taskData,
+                            dateCreation: Math.floor(Date.now() / 1000)
+                        }]
+                    ]);
+                }
+
+                // ✅ SUCCÈS : on ne touche PAS à tasks ici
+                showToast(id ? 'Tâche mise à jour' : 'Tâche créée', 'success');
+                closeModal();
+                await loadData();
+
+                // La vue sera rafraîchie automatiquement par grist.onRecords
+            } catch (e) {
+                console.error('Erreur sauvegarde:', e);
+                showToast('Erreur de sauvegarde', 'error');
+            }
+        }
+
+
+
+
+        // === Event Listeners ===
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderTasks();
+        });
+
+        document.querySelectorAll('.filter-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                currentFilter = chip.dataset.filter;
+                renderTasks();
+            });
+        });
+
+        document.getElementById('taskModal').addEventListener('click', (e) => {
+            if (e.target.id === 'taskModal') closeModal();
+        });
+
+
+
+        // Assignee search - focus et click pour afficher le dropdown
+        const assigneeSearchInput = document.getElementById('assigneeSearch');
+        
+        assigneeSearchInput.addEventListener('focus', () => {
+            console.log('[Kanban] Search focused, team count:', team.length);
+            document.getElementById('assigneeDropdown').classList.add('visible');
+            renderAssigneeDropdown();
+        });
+
+        assigneeSearchInput.addEventListener('click', () => {
+            document.getElementById('assigneeDropdown').classList.add('visible');
+            renderAssigneeDropdown(assigneeSearchInput.value);
+        });
+
+        assigneeSearchInput.addEventListener('input', (e) => {
+            document.getElementById('assigneeDropdown').classList.add('visible');
+            renderAssigneeDropdown(e.target.value);
+        });
+
+        document.addEventListener('click', (e) => {
+            const selector = document.querySelector('.assignee-selector');
+            const dropdown = document.getElementById('assigneeDropdown');
+            if (selector && !selector.contains(e.target)) {
+                dropdown.classList.remove('visible');
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', init);
+
+
+    </script>
+</body>
+</html>
